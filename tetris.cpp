@@ -1,14 +1,20 @@
 // Roll number: BSCS26038
+// Name : Ahmad Rouf 
 #include "picture.h"
 #include "helper.h"
 #include <iostream>
 using namespace std;
 
 Picture img;
+const int ROWS = 20;
+const int COLS = 10;
+const int SIZE = 30;
 
-void drawBlock(int startX, int startY, unsigned char r, unsigned char g, unsigned char b) {
-    for (int y = startY; y < startY + 30; y++) {
-        for (int x = startX; x < startX + 30; x++) {
+void drawCell(int row, int col, unsigned char r, unsigned char g, unsigned char b) {
+    int startX = col * SIZE + 1;
+    int startY = row * SIZE + 1;
+    for (int y = startY; y < startY + SIZE - 2; y++) {
+        for (int x = startX; x < startX + SIZE - 2; x++) {
             if (x >= 0 && x < img.W && y >= 0 && y < img.H) {
                 img.pic[y][x][0] = r;
                 img.pic[y][x][1] = g;
@@ -19,43 +25,47 @@ void drawBlock(int startX, int startY, unsigned char r, unsigned char g, unsigne
 }
 
 int main() {
-    img.W = 300;
-    img.H = 600;
+    img.W = COLS * SIZE;
+    img.H = ROWS * SIZE;
 
-    int blockX = 120; 
-    int blockY = 0;    
+    int board[ROWS][COLS] = {0};
+    int curRow = 0;
+    int curCol = 4;
     double lastFall = get_time();
 
     while (display(img, 60)) {
         if (is_key_pressed('Q')) close_display();
 
-        
-        if (is_key_pressed(263) && blockX > 0) {
-            blockX -= 30;
+        if (is_key_pressed(263) && curCol > 0 && board[curRow][curCol - 1] == 0) {
+            curCol--;
         }
-        if (is_key_pressed(262) && blockX < img.W - 30) {
-            blockX += 30;
+        if (is_key_pressed(262) && curCol < COLS - 1 && board[curRow][curCol + 1] == 0) {
+            curCol++;
         }
 
-         
-        if (get_time() - lastFall >= 0.5) {
-            if (blockY < img.H - 30) {
-                blockY += 30;
+        double speed = is_key_down(264) ? 0.05 : 0.5;
+        if (get_time() - lastFall >= speed) {
+            if (curRow + 1 < ROWS && board[curRow + 1][curCol] == 0) {
+                curRow++;
+            } else {
+                board[curRow][curCol] = 1;
+                curRow = 0;
+                curCol = 4;
             }
             lastFall = get_time();
         }
 
-        
-        for (int y = 0; y < img.H; y++) {
-            for (int x = 0; x < img.W; x++) {
-                img.pic[y][x][0] = 20;
-                img.pic[y][x][1] = 20;
-                img.pic[y][x][2] = 30;
+        for (int r = 0; r < ROWS; r++) {
+            for (int c = 0; c < COLS; c++) {
+                if (board[r][c] == 1) {
+                    drawCell(r, c, 240, 160, 0);
+                } else {
+                    drawCell(r, c, 20, 20, 30);
+                }
             }
         }
 
-        
-        drawBlock(blockX, blockY, 0, 240, 240);
+        drawCell(curRow, curCol, 0, 240, 240);
     }
 
     return 0;
