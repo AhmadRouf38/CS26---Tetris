@@ -1,6 +1,5 @@
-// Roll number: BSCS26038
-// Name: Ahmad Rouf
-
+ // Roll number: 26038
+ //Name : Ahmad Rouf
 #include "picture.h"
 #include "helper.h"
 #include <iostream>
@@ -11,389 +10,268 @@ using namespace std;
 
 Picture img;
 
-const int roW = 20;
-const int coL = 10;
-const int sizE = 30;
+const int BOARD_ROWS = 20;
+const int BOARD_COLS = 10;
+const int CELL_SIZE = 30;
 
-int board[roW][coL] = {0};
+int board[BOARD_ROWS][BOARD_COLS] = {0};
 
-char pieces[7][4][5] = {
+char shapes[7][4][5] = {
     {
         "....",
-        "XXXX",
-        "....",
-        "...."
-    },
-    {
-        "X...",
-        "XXX.",
+        "####",
         "....",
         "...."
     },
     {
-        "..X.",
-        "XXX.",
+        "#...",
+        "###.",
         "....",
         "...."
     },
     {
-        "XX..",
-        "XX..",
+        "..#.",
+        "###.",
         "....",
         "...."
     },
     {
-        ".XX.",
-        "XX..",
+        ".##.",
+        ".##.",
         "....",
         "...."
     },
     {
-        ".X..",
-        "XXX.",
+        ".##.",
+        "##..",
         "....",
         "...."
     },
     {
-        "XX..",
-        ".XX.",
+        ".#..",
+        "###.",
+        "....",
+        "...."
+    },
+    {
+        "##..",
+        ".##.",
         "....",
         "...."
     }
 };
 
-int colors[7][3] = {
-    {0, 255, 255},
-    {0, 0, 255},
-    {255, 165, 0},
-    {255, 255, 0},
-    {0, 255, 0},
-    {160, 32, 240},
-    {255, 0, 0}
+int palette[7][3] = {
+    {0, 240, 240},
+    {0, 80, 240},
+    {240, 160, 0},
+    {240, 240, 0},
+    {0, 220, 0},
+    {170, 0, 240},
+    {240, 0, 0}
 };
 
-char active[4][5];
-
-int currentPiece;
-int pieceRow;
-int pieceCol;
+char currentShape[4][5];
+int currentType = 0;
+int curRow = 0;
+int curCol = 3;
 
 int score = 0;
-bool gameOver = false;
+int linesClearedTotal = 0;
+bool isGameOver = false;
+bool isPaused = false;
 
-void drawCell(int row, int col, int r, int g, int b)
-{
-    int x = col * sizE;
-    int y = row * sizE;
+void paintCell(int row, int col, int r, int g, int b) {
+    int startX = col * CELL_SIZE;
+    int startY = row * CELL_SIZE;
 
-    for (int i = 0; i < sizE; i++)
-    {
-        for (int j = 0; j < sizE; j++)
-        {
-            img.pic[y + i][x + j][0] = r;
-            img.pic[y + i][x + j][1] = g;
-            img.pic[y + i][x + j][2] = b;
+    for (int dy = 0; dy < CELL_SIZE; dy++) {
+        for (int dx = 0; dx < CELL_SIZE; dx++) {
+            int px = startX + dx;
+            int py = startY + dy;
+            if (px >= 0 && px < img.W && py >= 0 && py < img.H) {
+                img.pic[py][px][0] = r;
+                img.pic[py][px][1] = g;
+                img.pic[py][px][2] = b;
+            }
         }
     }
 }
 
-void clearScreen()
-{
-    for (int r = 0; r < roW; r++)
-    {
-        for (int c = 0; c < coL; c++)
-        {
-            drawCell(r, c, 20, 20, 20);
+void clearBoardDisplay() {
+    for (int r = 0; r < BOARD_ROWS; r++) {
+        for (int c = 0; c < BOARD_COLS; c++) {
+            paintCell(r, c, 22, 22, 28);
         }
     }
 }
 
-bool positionFree(int row, int col)
-{
-    for (int r = 0; r < 4; r++)
-    {
-        for (int c = 0; c < 4; c++)
-        {
-            if (active[r][c] == 'X')
-            {
-                int newRow = row + r;
-                int newCol = col + c;
+void drawGridLines() {
+    for (int x = 0; x < img.W; x += CELL_SIZE) {
+        for (int y = 0; y < img.H; y++) {
+            img.pic[y][x][0] = 55;
+            img.pic[y][x][1] = 55;
+            img.pic[y][x][2] = 65;
+        }
+    }
 
-                if (newRow < 0 || newRow >= roW ||
-                    newCol < 0 || newCol >= coL)
-                {
+    for (int y = 0; y < img.H; y += CELL_SIZE) {
+        for (int x = 0; x < img.W; x++) {
+            img.pic[y][x][0] = 55;
+            img.pic[y][x][1] = 55;
+            img.pic[y][x][2] = 65;
+        }
+    }
+}
+
+bool canPlace(int testRow, int testCol) {
+    for (int r = 0; r < 4; r++) {
+        for (int c = 0; c < 4; c++) {
+            if (currentShape[r][c] == '#') {
+                int boardR = testRow + r;
+                int boardC = testCol + c;
+
+                if (boardC < 0 || boardC >= BOARD_COLS || boardR >= BOARD_ROWS) {
                     return false;
                 }
 
-                if (board[newRow][newCol] != 0)
-                {
+                if (boardR >= 0 && board[boardR][boardC] != 0) {
                     return false;
                 }
             }
         }
     }
-
     return true;
 }
 
-void selectPiece()
-{
-    currentPiece = rand() % 7;
+void spawnNewPiece() {
+    currentType = rand() % 7;
 
-    for (int r = 0; r < 4; r++)
-    {
-        for (int c = 0; c < 4; c++)
-        {
-            active[r][c] = pieces[currentPiece][r][c];
+    for (int r = 0; r < 4; r++) {
+        for (int c = 0; c < 5; c++) {
+            currentShape[r][c] = shapes[currentType][r][c];
         }
     }
 
-    pieceRow = 0;
-    pieceCol = 3;
+    curRow = 0;
+    curCol = 3;
 
-    if (!positionFree(pieceRow, pieceCol))
-    {
-        gameOver = true;
+    if (!canPlace(curRow, curCol)) {
+        isGameOver = true;
     }
 }
 
-void rotatePiece()
-{
-    char rotated[4][5];
-    char oldPiece[4][5];
+ 
 
-    for (int r = 0; r < 4; r++)
-    {
-        for (int c = 0; c < 4; c++)
-        {
-            rotated[c][3 - r] = active[r][c];
-        }
-    }
+void freezePiece() {
+    for (int r = 0; r < 4; r++) {
+        for (int c = 0; c < 4; c++) {
+            if (currentShape[r][c] == '#') {
+                int boardR = curRow + r;
+                int boardC = curCol + c;
 
-    for (int r = 0; r < 4; r++)
-    {
-        rotated[r][4] = '\0';
-    }
-
-    for (int r = 0; r < 4; r++)
-    {
-        for (int c = 0; c < 5; c++)
-        {
-            oldPiece[r][c] = active[r][c];
-            active[r][c] = rotated[r][c];
-        }
-    }
-
-    if (!positionFree(pieceRow, pieceCol))
-    {
-        for (int r = 0; r < 4; r++)
-        {
-            for (int c = 0; c < 5; c++)
-            {
-                active[r][c] = oldPiece[r][c];
-            }
-        }
-    }
-}
-
-void lockPiece()
-{
-    for (int r = 0; r < 4; r++)
-    {
-        for (int c = 0; c < 4; c++)
-        {
-            if (active[r][c] == 'X')
-            {
-                int newRow = pieceRow + r;
-                int newCol = pieceCol + c;
-
-                if (newRow >= 0 && newRow < roW &&
-                    newCol >= 0 && newCol < coL)
-                {
-                    board[newRow][newCol] = currentPiece + 1;
+                if (boardR >= 0 && boardR < BOARD_ROWS &&
+                    boardC >= 0 && boardC < BOARD_COLS) {
+                    board[boardR][boardC] = currentType + 1;
                 }
             }
         }
     }
 }
 
-void clearroW()
-{
-    for (int r = roW - 1; r >= 0; r--)
-    {
-        bool full = true;
-
-        for (int c = 0; c < coL; c++)
-        {
-            if (board[r][c] == 0)
-            {
-                full = false;
-                break;
-            }
-        }
-
-        if (full)
-        {
-            for (int row = r; row > 0; row--)
-            {
-                for (int c = 0; c < coL; c++)
-                {
-                    board[row][c] = board[row - 1][c];
-                }
-            }
-
-            for (int c = 0; c < coL; c++)
-            {
-                board[0][c] = 0;
-            }
-
-            score += 100;
-            r++;
-        }
-    }
+ 
+void handlePieceLanding() {
+    freezePiece();
+    spawnNewPiece();
 }
 
-void newTurn()
-{
-    lockPiece();
-    clearroW();
-    selectPiece();
-}
-
-void drawGame()
-{
-    clearScreen();
-
-    for (int r = 0; r < roW; r++)
-    {
-        for (int c = 0; c < coL; c++)
-        {
-            if (board[r][c] != 0)
-            {
-                int color = board[r][c] - 1;
-
-                drawCell(
-                    r, c,
-                    colors[color][0],
-                    colors[color][1],
-                    colors[color][2]
-                );
-            }
+void resetBoard() {
+    for (int r = 0; r < BOARD_ROWS; r++) {
+        for (int c = 0; c < BOARD_COLS; c++) {
+            board[r][c] = 0;
         }
     }
-
-    for (int r = 0; r < 4; r++)
-    {
-        for (int c = 0; c < 4; c++)
-        {
-            if (active[r][c] == 'X')
-            {
-                drawCell(
-                    pieceRow + r,
-                    pieceCol + c,
-                    colors[currentPiece][0],
-                    colors[currentPiece][1],
-                    colors[currentPiece][2]
-                );
-            }
-        }
-    }
+    score = 0;
+    linesClearedTotal = 0;
+    isGameOver = false;
+    isPaused = false;
+    spawnNewPiece();
 }
+ 
 
-int main()
-{
-    srand(time(0));
+   
 
-    img.W = coL * sizE;
-    img.H = roW * sizE;
 
-    selectPiece();
-    drawGame();
+int main() {
+    srand(static_cast<unsigned int>(time(0)));
 
-    double lastFall = get_time();
+    img.W = BOARD_COLS * CELL_SIZE;
+    img.H = BOARD_ROWS * CELL_SIZE;
 
-    while (!gameOver && display(img, 60))
-    {
-        if (is_key_down(263) || is_key_down('A'))
-        {
-            if (positionFree(pieceRow, pieceCol - 1))
-            {
-                pieceCol--;
-            }
-        }
+     
 
-        if (is_key_down(262) || is_key_down('D'))
-        {
-            if (positionFree(pieceRow, pieceCol + 1))
-            {
-                pieceCol++;
-            }
-        }
+    spawnNewPiece();
+    
 
-        if (is_key_pressed(265))
-        {
-            rotatePiece();
-        }
+    double lastDropTime = get_time();
 
-        double speed = 0.5;
-
-        if (is_key_down(264) || is_key_down('S'))
-        {
-            speed = 0.05;
-        }
-
-        if (is_key_pressed(32))
-        {
-            while (positionFree(pieceRow + 1, pieceCol))
-            {
-                pieceRow++;
-            }
-
-            newTurn();
-            lastFall = get_time();
-        }
-
-        if (get_time() - lastFall >= speed)
-        {
-            if (positionFree(pieceRow + 1, pieceCol))
-            {
-                pieceRow++;
-            }
-            else
-            {
-                newTurn();
-            }
-
-            lastFall = get_time();
-        }
-
-        if (is_key_pressed('Q'))
-        {
+    while (display(img, 60)) {
+        if (is_key_pressed('Q')) {
+            close_display();
             break;
         }
 
-        drawGame();
-    }
+        if (is_key_pressed('R')) {
+            resetBoard();
+            lastDropTime = get_time();
+        }
 
-    close_display();
+        if (is_key_pressed('P') && !isGameOver) {
+            isPaused = !isPaused;
+        }
 
-    cout << "Game Over!" << endl;
-    cout << "Final Score: " << score << endl;
+        if (!isGameOver && !isPaused) {
+            if (is_key_pressed(263) || is_key_pressed('A')) {
+                if (canPlace(curRow, curCol - 1)) {
+                    curCol--;
+                }
+            }
 
-    return 0;
+            if (is_key_pressed(262) || is_key_pressed('D')) {
+                if (canPlace(curRow, curCol + 1)) {
+                    curCol++;
+                }
+            }
+
+            
+            
+
+
+            if (is_key_pressed(32)) {
+                while (canPlace(curRow + 1, curCol)) {
+                    curRow++;
+                    score += 2;
+                }
+                handlePieceLanding();
+                lastDropTime = get_time();
+            }
+
+            double dropInterval = 0.5 - (linesClearedTotal / 10) * 0.05;
+            if (dropInterval < 0.1) dropInterval = 0.1;
+
+            if (is_key_down(264) || is_key_down('S')) {
+                dropInterval = 0.05;
+            }
+
+            if (get_time() - lastDropTime >= dropInterval) {
+                if (canPlace(curRow + 1, curCol)) {
+                    curRow++;
+                }  
+                     
+                }
+                lastDropTime = get_time();
+            }
+        }
 }
 
-
-/*
-Build and run on Windows (in the w64devkit terminal that comes with the raylib installer):
-g++ tetris.cpp helper.cpp -o tetris_app.exe -IC:/raylib/raylib/src -LC:/raylib/raylib/src -lraylib -lopengl32 -lgdi32 -lwinmm
-./tetris_app.exe
-
-Build and run on macOS:
-g++ -std=c++17 tetris.cpp helper.cpp -o tetris_app -I$(brew --prefix)/include -L$(brew --prefix)/lib -lraylib
-./tetris_app
-
-Build and run on Linux:
-g++ -std=c++17 -O2 tetris.cpp helper.cpp -o tetris_app -lraylib -lGL -lm -lpthread -ldl -lrt -lX11
-./tetris_app
-*/
+  
