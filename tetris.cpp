@@ -1,5 +1,4 @@
- // Roll number: 26038
- //Name : Ahmad Rouf
+// Roll number: 26XXXXX
 #include "picture.h"
 #include "helper.h"
 #include <iostream>
@@ -161,7 +160,34 @@ void spawnNewPiece() {
     }
 }
 
- 
+void rotateClockwise() {
+    if (currentType == 3) return;
+
+    char temp[4][5];
+    char backup[4][5];
+
+    for (int r = 0; r < 4; r++) {
+        for (int c = 0; c < 4; c++) {
+            temp[c][3 - r] = currentShape[r][c];
+        }
+        temp[r][4] = '\0';
+    }
+
+    for (int r = 0; r < 4; r++) {
+        for (int c = 0; c < 5; c++) {
+            backup[r][c] = currentShape[r][c];
+            currentShape[r][c] = temp[r][c];
+        }
+    }
+
+    if (!canPlace(curRow, curCol)) {
+        for (int r = 0; r < 4; r++) {
+            for (int c = 0; c < 5; c++) {
+                currentShape[r][c] = backup[r][c];
+            }
+        }
+    }
+}
 
 void freezePiece() {
     for (int r = 0; r < 4; r++) {
@@ -179,9 +205,47 @@ void freezePiece() {
     }
 }
 
- 
+void removeFullRows() {
+    int rowsClearedThisTurn = 0;
+
+    for (int r = BOARD_ROWS - 1; r >= 0; r--) {
+        bool rowIsFull = true;
+
+        for (int c = 0; c < BOARD_COLS; c++) {
+            if (board[r][c] == 0) {
+                rowIsFull = false;
+                break;
+            }
+        }
+
+        if (rowIsFull) {
+            rowsClearedThisTurn++;
+
+            for (int moveRow = r; moveRow > 0; moveRow--) {
+                for (int c = 0; c < BOARD_COLS; c++) {
+                    board[moveRow][c] = board[moveRow - 1][c];
+                }
+            }
+
+            for (int c = 0; c < BOARD_COLS; c++) {
+                board[0][c] = 0;
+            }
+
+            r++;
+        }
+    }
+
+    if (rowsClearedThisTurn > 0) {
+        int bonus[5] = {0, 100, 300, 500, 800};
+        score += bonus[rowsClearedThisTurn];
+        linesClearedTotal += rowsClearedThisTurn;
+        cout << "Score: " << score << " | Lines: " << linesClearedTotal << endl;
+    }
+}
+
 void handlePieceLanding() {
     freezePiece();
+    removeFullRows();
     spawnNewPiece();
 }
 
@@ -197,10 +261,40 @@ void resetBoard() {
     isPaused = false;
     spawnNewPiece();
 }
- 
 
-   
+void renderFrame() {
+    clearBoardDisplay();
 
+    for (int r = 0; r < BOARD_ROWS; r++) {
+        for (int c = 0; c < BOARD_COLS; c++) {
+            if (board[r][c] != 0) {
+                int colorIdx = board[r][c] - 1;
+                paintCell(
+                    r, c,
+                    palette[colorIdx][0],
+                    palette[colorIdx][1],
+                    palette[colorIdx][2]
+                );
+            }
+        }
+    }
+
+    for (int r = 0; r < 4; r++) {
+        for (int c = 0; c < 4; c++) {
+            if (currentShape[r][c] == '#') {
+                paintCell(
+                    curRow + r,
+                    curCol + c,
+                    palette[currentType][0],
+                    palette[currentType][1],
+                    palette[currentType][2]
+                );
+            }
+        }
+    }
+
+    drawGridLines();
+}
 
 int main() {
     srand(static_cast<unsigned int>(time(0)));
@@ -208,10 +302,18 @@ int main() {
     img.W = BOARD_COLS * CELL_SIZE;
     img.H = BOARD_ROWS * CELL_SIZE;
 
-     
+    cout << "Controls:\n"
+         << "A / Left Arrow  : Move Left\n"
+         << "D / Right Arrow : Move Right\n"
+         << "W / Up Arrow    : Rotate\n"
+         << "S / Down Arrow  : Soft Drop\n"
+         << "Space           : Hard Drop\n"
+         << "P               : Pause\n"
+         << "R               : Restart\n"
+         << "Q               : Quit\n";
 
     spawnNewPiece();
-    
+    renderFrame();
 
     double lastDropTime = get_time();
 
@@ -243,9 +345,9 @@ int main() {
                 }
             }
 
-            
-            
-
+            if (is_key_pressed(265) || is_key_pressed('W')) {
+                rotateClockwise();
+            }
 
             if (is_key_pressed(32)) {
                 while (canPlace(curRow + 1, curCol)) {
@@ -266,12 +368,18 @@ int main() {
             if (get_time() - lastDropTime >= dropInterval) {
                 if (canPlace(curRow + 1, curCol)) {
                     curRow++;
-                }  
-                     
+                } else {
+                    handlePieceLanding();
+                    if (isGameOver) {
+                        cout << "Game Over! Final Score: " << score << endl;
+                    }
                 }
                 lastDropTime = get_time();
             }
         }
-}
 
-  
+        renderFrame();
+    }
+
+    return 0;
+}
