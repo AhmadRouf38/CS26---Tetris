@@ -7,6 +7,7 @@
 #include <iostream>
 #include <cstdlib>
 #include <ctime>
+#include <fstream>
 
 using namespace std;
 
@@ -79,9 +80,35 @@ int curRow = 0;
 int curCol = 3;
 
 int score = 0;
+int highScore = 0;
 int linesClearedTotal = 0;
 bool isGameOver = false;
 bool isPaused = false;
+bool hasStarted = false;
+bool scoreSaved = false;
+
+int getLevel() {
+    return (linesClearedTotal / 5) + 1;
+}
+
+void loadHighScore() {
+    ifstream file("tetris_highscore.txt");
+    if (file.is_open()) {
+        file >> highScore;
+        file.close();
+    }
+}
+
+void saveHighScore() {
+    if (score > highScore) {
+        highScore = score;
+        ofstream file("tetris_highscore.txt");
+        if (file.is_open()) {
+            file << highScore;
+            file.close();
+        }
+    }
+}
 
  
 const unsigned char font[36][7] = {
@@ -460,6 +487,8 @@ void resetBoard() {
     linesClearedTotal = 0;
     isGameOver = false;
     isPaused = false;
+    hasStarted = true;
+    scoreSaved = false;
 
     spawnNewPiece();
 }
@@ -471,86 +500,86 @@ void renderFrame() {
 
     for (int r = 0; r < BOARD_ROWS; r++) {
         for (int c = 0; c < BOARD_COLS; c++) {
-
             if (board[r][c] != 0) {
-
                 int colorIdx = board[r][c] - 1;
-
-                paintCell(
-                    r, c,
-                    palette[colorIdx][0],
-                    palette[colorIdx][1],
-                    palette[colorIdx][2]
-                );
+                paintCell(r, c, palette[colorIdx][0],
+                    palette[colorIdx][1], palette[colorIdx][2]);
             }
         }
     }
 
-    for (int r = 0; r < 4; r++) {
-        for (int c = 0; c < 4; c++) {
-
-            if (currentShape[r][c] == '#') {
-
-                paintCell(
-                    curRow + r,
-                    curCol + c,
-                    palette[currentType][0],
-                    palette[currentType][1],
-                    palette[currentType][2]
-                );
+    if (hasStarted && !isGameOver) {
+        for (int r = 0; r < 4; r++) {
+            for (int c = 0; c < 4; c++) {
+                if (currentShape[r][c] == '#') {
+                    paintCell(curRow + r, curCol + c,
+                        palette[currentType][0],
+                        palette[currentType][1],
+                        palette[currentType][2]);
+                }
             }
         }
     }
 
     drawGridLines();
-    drawText(8, 8, "SCORE", 2, 255, 255, 255);
-    drawNumber(90, 8, score, 2, 255, 240, 0);
 
-    
-    drawText(8, 28, "LINES", 2, 255, 255, 255);
-    drawNumber(90, 28, linesClearedTotal, 2, 0, 255, 255);
+    // Right-side information panel
+    fillRect(310, 0, 190, 600, 18, 22, 32);
+    drawText(330, 35, "TETRIS", 3, 0, 240, 240);
+    drawText(330, 120, "SCORE", 2, 255, 255, 255);
+    drawNumber(330, 145, score, 3, 255, 240, 0);
+    drawText(330, 210, "LEVEL", 2, 255, 255, 255);
+    drawNumber(330, 235, getLevel(), 3, 0, 255, 180);
+    drawText(330, 300, "LINES", 2, 255, 255, 255);
+    drawNumber(330, 325, linesClearedTotal, 3, 0, 240, 240);
+    drawText(330, 390, "BEST", 2, 255, 255, 255);
+    drawNumber(330, 415, highScore, 3, 255, 200, 0);
 
-    
+    if (!hasStarted) {
+        fillRect(30, 220, 240, 150, 15, 15, 25);
+        drawText(78, 245, "TETRIS", 3, 0, 240, 240);
+        fillRect(85, 300, 130, 45, 0, 100, 180);
+        drawText(112, 315, "START", 2, 255, 255, 255);
+        drawText(45, 390, "PRESS ENTER", 2, 255, 255, 0);
+    }
+
+    if (isPaused && hasStarted && !isGameOver) {
+        fillRect(55, 250, 190, 80, 15, 15, 20);
+        drawText(95, 275, "PAUSED", 3, 255, 240, 0);
+    }
+
     if (isGameOver) {
-
-        fillRect(30, 240, 240, 120, 15, 15, 20);
-
-        drawText(72, 255, "GAME OVER", 3,
-                 255, 0, 0);
-
-        drawText(72, 285, "SCORE", 2,
-                 255, 255, 255);
-
-        drawNumber(155, 285, score, 2,
-                   255, 240, 0);
-
-        drawText(60, 325, "PRESS R", 2,
-                 0, 255, 0);
+        fillRect(20, 205, 260, 185, 15, 15, 20);
+        drawText(55, 225, "GAME OVER", 3, 255, 0, 0);
+        drawText(55, 275, "SCORE", 2, 255, 255, 255);
+        drawNumber(165, 275, score, 2, 255, 240, 0);
+        drawText(55, 315, "BEST", 2, 255, 255, 255);
+        drawNumber(165, 315, highScore, 2, 0, 255, 180);
+        drawText(55, 355, "PRESS R", 2, 255, 255, 255);
     }
 }
 
- 
 int main() {
 
     srand(static_cast<unsigned int>(time(0)));
 
-    img.W = BOARD_COLS * CELL_SIZE;
+    img.W = 500;
     img.H = BOARD_ROWS * CELL_SIZE;
 
+    loadHighScore();
+
     cout << "Controls:\n"
+         << "ENTER : Start game\n"
          << "A / Left Arrow  : Move Left\n"
          << "D / Right Arrow : Move Right\n"
          << "W / Up Arrow    : Rotate\n"
          << "S / Down Arrow  : Soft Drop\n"
          << "Space           : Hard Drop\n"
          << "P               : Pause\n"
-         << "R               : Restart\n"
+         << "R               : Restart after game over\n"
          << "Q               : Quit\n";
 
-    spawnNewPiece();
-
     renderFrame();
-
     double lastDropTime = get_time();
 
     while (display(img, 60)) {
@@ -560,27 +589,32 @@ int main() {
             break;
         }
 
-        if (is_key_pressed('R')) {
+        if (!hasStarted && (is_key_pressed(13) || is_key_pressed(257))) {
+            hasStarted = true;
+            isGameOver = false;
+            isPaused = false;
+            scoreSaved = false;
+            spawnNewPiece();
+            lastDropTime = get_time();
+        }
+
+        if (isGameOver && is_key_pressed('R')) {
             resetBoard();
             lastDropTime = get_time();
         }
 
-        if (is_key_pressed('P') && !isGameOver) {
+        if (hasStarted && !isGameOver && is_key_pressed('P')) {
             isPaused = !isPaused;
         }
 
-        if (!isGameOver && !isPaused) {
+        if (hasStarted && !isGameOver && !isPaused) {
 
             if (is_key_pressed(263) || is_key_pressed('A')) {
-                if (canPlace(curRow, curCol - 1)) {
-                    curCol--;
-                }
+                if (canPlace(curRow, curCol - 1)) curCol--;
             }
 
             if (is_key_pressed(262) || is_key_pressed('D')) {
-                if (canPlace(curRow, curCol + 1)) {
-                    curCol++;
-                }
+                if (canPlace(curRow, curCol + 1)) curCol++;
             }
 
             if (is_key_pressed(265) || is_key_pressed('W')) {
@@ -588,43 +622,38 @@ int main() {
             }
 
             if (is_key_pressed(32)) {
-
                 while (canPlace(curRow + 1, curCol)) {
                     curRow++;
                     score += 2;
                 }
-
                 handlePieceLanding();
                 lastDropTime = get_time();
             }
 
-            double dropInterval =
-                0.5 - (linesClearedTotal / 10) * 0.05;
-
-            if (dropInterval < 0.1) {
-                dropInterval = 0.1;
-            }
+            // Each 5 cleared lines adds one level and increases speed.
+            double dropInterval = 0.5 - (getLevel() - 1) * 0.05;
+            if (dropInterval < 0.10) dropInterval = 0.10;
 
             if (is_key_down(264) || is_key_down('S')) {
                 dropInterval = 0.05;
             }
 
             if (get_time() - lastDropTime >= dropInterval) {
-
                 if (canPlace(curRow + 1, curCol)) {
                     curRow++;
                 }
                 else {
                     handlePieceLanding();
-
-                    if (isGameOver) {
-                        cout << "Game Over! Final Score: "
-                             << score << endl;
-                    }
                 }
-
                 lastDropTime = get_time();
             }
+        }
+
+        if (isGameOver && !scoreSaved) {
+            saveHighScore();
+            scoreSaved = true;
+            cout << "Game Over! Final Score: " << score
+                 << " | Best Score: " << highScore << endl;
         }
 
         renderFrame();
